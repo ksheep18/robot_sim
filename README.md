@@ -7,7 +7,7 @@ movement requested to robot. Robot reports position information back to remote c
 ## System Architecture
 * **Remote Control (`remote_control.py`):**
   * Polls a push-button throttle and reads a potentiometer via Channel 1 of an **MCP3208** 
-      12-bit SPI ADC, quantizing raw `0`–`4095` values into `-13` to`13` steering steps.
+      12-bit SPI ADC, quantizing raw `0`–`4095` values into `-13` to `13` steering steps.
   * Optimizes network traffic by publishing MQTT messages only on button state changes or 
       steering updates while active.
   * Subscribes to live robot telemetry and prints formatted `x, y, heading` coordinates 
@@ -17,7 +17,7 @@ movement requested to robot. Robot reports position information back to remote c
       (`-135°` to `135°`), updating 2D `x-y` position (at `0.5 ft/s`) and transmitting 
       telemetry at **10 Hz** while moving.
   * Continuously monitors a photoresistor voltage divider on Channel 0 of the ADC, 
-      toggling a MOSFET-driven LED headlight at a `1.65V` dark/light threshold.
+      dimming LED headlight based on light conditions.
 
 ## Hardware & Pinout
 * **Controller:** Raspberry Pi
@@ -57,5 +57,6 @@ Build circuits as specified in breadboard layout and block diagram. Ensure Hardw
 PWM is enabled for RPi Pin 12 and SPI interface is enabled. Download paho-mqtt from 
 GitHub on RPi in `mqtt-fan` directory.
 
-Run `python robot.py <name1> <name2>` on the robot device/terminal and 
-`python remote_controller.py <name2> <name1>` on the remote control device/terminal.
+Run `python robot.py <name1> <name2> [ -c | --calibrate ]` on the robot device/terminal, utilizing 
+calibration flag if wanting to manually specify brightest and darkest conditions. 
+Run `python remote_controller.py <name2> <name1>` on the remote control device/terminal.

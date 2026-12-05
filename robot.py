@@ -33,7 +33,8 @@ def transmit(x, y, heading):
     # if heading is negative, add 360 to make it positive
     if heading < 0:
         display_heading = heading + 360
-    else: display_heading = heading
+    else:
+        display_heading = heading
     
     # create payload for x, y, and heading and publish to topic
     payload = {'x_position': x, 'y_position': y, 'heading': display_heading}
@@ -47,23 +48,51 @@ def get_photoresistor_voltage():
     
     return voltage
 
-# calculates headaing in degrees from dir_val [-13, 13]
+# calculates heading in degrees from dir_val [-13, 13]
 def calc_heading(dir_val):
+    # 13 dir vals represent 135 degrees
     return dir_val * (135 / 13)
+
+# calibrate the photoresistor
+def calibrate():
+    print("Calibrating...")
+
+    # wait for user input (enter), read photoresistor voltage
+    print("Calibrating darkest value...")
+    input("Make maximum dark conditions (ie cover the photoresistor) and press enter.")
+    v_dark = get_photoresistor_voltage()
+
+    # wait for user input (enter), read photoresistor voltage
+    print("Calibrating brightest value...")
+    input("Make maximum bright conditions (ie shine a flashlight on the photoresistor) and press enter.")
+    v_bright = get_photoresistor_voltage()
+
+    return v_bright, v_dark
 
 # setup GPIO board
 GPIO.setmode(GPIO.BOARD)
 
-# create button state and dir value
-curr_button_state = None
-curr_dir_value = None
+# set up ADC for photoresistor reading
+adc_utils.initialize_adc()
 
-# create and initalize PWM for LED
+# if calibrate flag is set, calibrate photoresistor
+if "--calibrate" or "-c" in sys.arv:
+    phr_v_bright, phr_v_dark = calibrate()
+else:
+    # set defaults for photoresistor voltage range
+    phr_v_bright = 0.5
+    phr_v_dark = 2.8
+
+# calculate photoresistor voltage range
+phr_v_range = phr_v_dark - phr_v_bright
+
+# create and initialize PWM for LED
 light_pwm = pwm_utils.HW_PWM(2000)  # 2 kHz frequency
 light_pwm.set_duty_cycle(0)  # start with LED off
 
-# set up ADC for photoresistor reading
-adc_utils.initialize_adc()
+# create button state and dir value
+curr_button_state = None
+curr_dir_value = None
 
 # create topic names from cmd line args
 robot_name = sys.argv[1] 
@@ -85,10 +114,10 @@ y = 0.0
 heading = 0.0
 
 try:
-    # inifinte loop
+    # infinite loop
     while True:
         # if controller button is pressed
-        if curr_button_state == True:
+        if curr_button_state:
             # robot should be moving
             # update x, y, and heading values
             heading = calc_heading(curr_dir_value)
@@ -102,14 +131,10 @@ try:
         # get new photoresistor voltage
         curr_photo_volt = get_photoresistor_voltage()
                 
-        # turn LED on or off depending on photoresistor voltage
-        # if the current voltage is greater than 1.65V, turn off LED
-        if curr_photo_volt > 1.65: 
-            light_pwm.set_duty_cycle(0)  # turn off LED
-        # otherwise turn on the LED
-        else:
-            light_pwm.set_duty_cycle(100)  # turn on LED
-            
+        # dim LED based on photoresistor voltage
+        photo_percent = ((curr_photo_volt - phr_v_bright) / phr_v_range) * 100
+        light_pwm.set_duty_cycle(photo_percent)
+
         # delay function (1 time every 10 sec)
         time.sleep(0.1)
         
